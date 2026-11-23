@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5ee">
+    <title>Fusen — タスクボード</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Fusen<span class="brand-period">.</span></div>
+        <div class="header-actions">
+          <span class="storage-label" id="storage-label"><span class="storage-dot"></span>このブラウザに保存</span>
+          <details class="settings-menu" id="settings-menu">
+            <summary class="button">メニュー <span id="sync-state"></span><span class="menu-caret" aria-hidden="true"></span></summary>
+            <div class="menu-items">
+              <button class="button" id="open-data-settings" type="button" aria-haspopup="dialog">データ・同期設定</button>
+              <button class="button" id="open-label-manager" type="button" aria-haspopup="dialog">ラベル管理</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell workspace" id="board">
+      <div class="task-add-bar">
+        <form id="quick-add" class="quick-add">
+          <label class="sr-only" for="quick-title">あとで整理すること</label>
+          <input id="quick-title" maxlength="100" required placeholder="あとで整理すること">
+          <button class="button" type="submit" aria-label="あとで整理に追加">追加</button>
+        </form>
+        <button class="button primary" id="new-task" type="button"><span aria-hidden="true">＋</span> タスクを追加</button>
+      </div>
+
+      <div class="filter-bar" role="search" aria-label="タスク検索">
+        <div class="filter-field">
+          <label for="name-filter">タスク検索</label>
+          <div class="search-input-group">
+            <div id="selected-label-filters" class="label-choices" role="group" aria-label="選択中のラベル" hidden></div>
+            <input id="name-filter" type="search" placeholder="文字列や #ラベル で検索" autocomplete="off">
+            <button class="button" id="show-label-choices" type="button" aria-controls="label-filter-choices"># ラベル</button>
+          </div>
+          <div id="label-filter-choices" class="label-choices" role="group" aria-label="ラベルの候補"></div>
+          <p id="label-filter-empty" class="field-help" role="status" hidden>一致するラベルはありません。</p>
+        </div>
+        <div class="filter-actions">
+          <button class="button" id="clear-filters" type="button" hidden>検索をクリア</button>
+          <span id="filter-result" role="status"></span>
+        </div>
+      </div>
+
+      <div class="lanes">
+        <section class="lane active-lane" aria-labelledby="active-heading">
+          <div class="lane-heading">
+            <div class="lane-title"><span class="lane-dot" aria-hidden="true"></span><h2 id="active-heading">今作業中</h2><span class="lane-count" id="active-count"></span></div>
+            <button class="icon-button lane-add" type="button" id="new-active" aria-label="今作業中のタスクを追加" title="今作業中のタスクを追加">＋</button>
+          </div>
+          <div class="task-list" id="active-list"></div>
+        </section>
+        <section class="lane queued-lane" aria-labelledby="queued-heading">
+          <div class="lane-heading">
+            <div class="lane-title"><span class="lane-dot" aria-hidden="true"></span><h2 id="queued-heading">あとで・再開する</h2><span class="lane-count" id="queued-count"></span></div>
+            <button class="icon-button lane-add" type="button" id="new-queued" aria-label="未着手のタスクを追加" title="未着手のタスクを追加">＋</button>
+          </div>
+          <div class="task-list" id="queued-list"></div>
+        </section>
+      </div>
+
+      <details class="completed">
+        <summary><span class="done-mark" aria-hidden="true">✓</span><span>完了済み</span><span class="lane-count" id="done-count"></span><span class="chevron" aria-hidden="true"></span></summary>
+        <div class="task-list" id="done-list"></div>
+      </details>
+      <p role="status" class="notification" id="notification"></p>
+    </main>
+
+    <dialog id="label-manager" aria-labelledby="label-manager-heading">
+      <header class="editor-header">
+        <h2 id="label-manager-heading">ラベル管理</h2>
+        <button class="icon-button" id="close-label-manager" type="button" aria-label="ラベル管理を閉じる">×</button>
+      </header>
+      <form id="label-manager-form">
+        <p class="field-help" id="managed-label-parent" hidden></p>
+        <label for="managed-label-name" id="managed-label-heading">ラベルを追加</label>
+        <input id="managed-label-name" required maxlength="300" placeholder="仕事 / 開発" aria-describedby="managed-label-parent">
+        <p class="field-help">「/」で階層を区切ります。名前変更や削除は配下のラベルとタスクにも反映されます。</p>
+        <div class="data-actions">
+          <button class="button primary" id="save-managed-label" type="submit">追加</button>
+          <button class="button" id="new-managed-label" type="button" hidden>新規追加に戻る</button>
+          <button class="button delete-button" id="delete-managed-label" type="button" hidden>削除</button>
+        </div>
+        <p id="label-manager-status" class="field-help" role="status"></p>
+      </form>
+      <ul class="managed-labels" id="managed-labels" aria-label="ラベル一覧"></ul>
+      <p class="field-help" id="managed-label-empty">登録済みのラベルはありません。</p>
+    </dialog>
+
+    <dialog id="data-settings" aria-labelledby="data-heading">
+      <header class="editor-header">
+        <h2 id="data-heading">データ・同期設定</h2>
+        <button class="icon-button" id="close-data-settings" type="button" aria-label="データ設定を閉じる">×</button>
+      </header>
+      <section class="data-section" aria-labelledby="backup-heading">
+        <h3 id="backup-heading">JSON の保存・読み込み</h3>
+        <p class="field-help">タスク・ラベル・ノート・再開メモ・ピン・下書きをまとめて保存します。読み込み時は現在の内容を置き換えます。</p>
+        <div class="data-actions">
+          <button class="button" id="export-json" type="button">JSON エクスポート</button>
+          <label class="button import-label">JSON インポート<input id="import-json" type="file" accept=".json,application/json"></label>
+          <button class="button" id="restore-backup" type="button">置き換え直前に戻す</button>
+        </div>
+      </section>
+      <section class="data-section" aria-labelledby="sync-heading">
+        <h3 id="sync-heading">同期先 JSON</h3>
+        <p id="sync-file" class="sync-file"></p>
+        <p class="field-help">設定したファイルに変更を自動保存し、ファイル側の更新も読み込みます。同時に変更された場合は同期を停止します。</p>
+        <p class="field-help" id="sync-help" hidden>同期先ファイルの設定には、デスクトップ版 Chrome / Edge で直接開いてください。</p>
+        <div class="data-actions">
+          <button class="button" id="sync-existing" type="button">既存 JSON を選んで同期</button>
+          <button class="button" id="sync-new" type="button">現在の内容で同期 JSON を作成</button>
+          <button class="button" id="sync-read" type="button">ファイルの内容を採用</button>
+          <button class="button" id="sync-write" type="button">ブラウザの内容を採用</button>
+          <button class="button" id="sync-disconnect" type="button">同期先を解除</button>
+        </div>
+        <p id="sync-status" class="field-help" role="status"></p>
+      </section>
+    </dialog>
+
+    <dialog id="editor" aria-labelledby="editor-heading">
+      <form id="task-form">
+        <header class="editor-header">
+          <h2 id="editor-heading"></h2>
+          <button class="icon-button" id="close-editor" type="button" aria-label="閉じる" title="閉じる">×</button>
+        </header>
+        <label>タスク名<input id="task-title" maxlength="100" required autofocus></label>
+        <label>メモ <span class="optional">任意</span><textarea id="task-note" rows="4" maxlength="1200"></textarea></label>
+        <fieldset class="task-link-editor">
+          <legend>リンク</legend>
+          <p class="field-help">表示名が空の場合はページのタイトルを取得します。</p>
+          <div id="task-links"></div>
+          <button class="button" id="add-task-link" type="button">＋ リンクを追加</button>
+        </fieldset>
+        <label>次にやること <span class="optional">再開するときの目印</span><textarea id="task-next" rows="2" maxlength="1200" placeholder="例）見積もりの3行目から確認する"></textarea></label>
+        <label>ラベル <span class="optional">任意</span><input id="task-labels" maxlength="300" aria-describedby="labels-help" placeholder="仕事 / 開発, 個人 / 読書"></label>
+        <p class="field-help" id="labels-help">「仕事 / 開発」で入れ子にできます。複数付けるときはカンマ（,）か読点（、）で区切ります。</p>
+        <p class="field-help">「前面」ラベルはピン留めと連動して自動設定されます。</p>
+        <div id="label-choices-group" hidden>
+          <p class="field-help" id="label-choices-heading">既存ラベルから選択</p>
+          <div id="label-choices" class="label-choices" role="group" aria-labelledby="label-choices-heading"></div>
+        </div>
+        <label>状態<select id="task-status" aria-describedby="status-help"><option value="queued">未着手</option><option value="active">今作業中</option><option value="done">完了</option></select></label>
+        <p class="field-help" id="status-help">今作業中は1件です。設定すると、それまでのタスクは未着手に戻ります。</p>
+        <footer class="editor-footer">
+          <button class="button delete-button" id="delete-task" type="button">削除</button>
+          <button class="button primary" type="submit">保存する</button>
+        </footer>
+      </form>
+    </dialog>
+  </body>
+</html>

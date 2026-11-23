@@ -1,0 +1,10 @@
+[tools]
+node = "24"
+
+[tasks.dev]
+description = "Fusen をローカルで起動"
+run = "node server.mjs"
+
+[tasks.check]
+description = "データ読み込みと JSON 同期を検証"
+run = "node --test data.test.mjs"
