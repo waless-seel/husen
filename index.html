@@ -6,7 +6,10 @@
     <meta name="theme-color" content="#f6f5ee">
     <title>Fusen — タスクボード</title>
     <link rel="stylesheet" href="./styles.css">
-    <script type="module" src="./app.js"></script>
+    <script defer src="./data.js"></script>
+    <script defer src="./labels.js"></script>
+    <script defer src="./data-settings.js"></script>
+    <script defer src="./app.js"></script>
   </head>
   <body>
     <header class="masthead">
@@ -40,7 +43,7 @@
           <label for="name-filter">タスク検索</label>
           <div class="search-input-group">
             <div id="selected-label-filters" class="label-choices" role="group" aria-label="選択中のラベル" hidden></div>
-            <input id="name-filter" type="search" placeholder="文字列や #ラベル で検索" autocomplete="off">
+            <input id="name-filter" type="search" placeholder="文字列や #ラベル で検索（Ctrl+K）" autocomplete="off" aria-keyshortcuts="Control+K">
             <button class="button" id="show-label-choices" type="button" aria-controls="label-filter-choices"># ラベル</button>
           </div>
           <div id="label-filter-choices" class="label-choices" role="group" aria-label="ラベルの候補"></div>
@@ -86,6 +89,16 @@
         <label for="managed-label-name" id="managed-label-heading">ラベルを追加</label>
         <input id="managed-label-name" required maxlength="300" placeholder="仕事 / 開発" aria-describedby="managed-label-parent">
         <p class="field-help">「/」で階層を区切ります。名前変更や削除は配下のラベルとタスクにも反映されます。</p>
+        <fieldset class="label-color-picker">
+          <legend>色</legend>
+          <div class="label-color-options" id="label-color-options">
+            <button class="button" id="default-label-color" type="button" aria-pressed="true">標準</button>
+          </div>
+          <label class="custom-label-color">
+            <input id="custom-label-color" type="color" value="#58616a">
+            カスタム色
+          </label>
+        </fieldset>
         <div class="data-actions">
           <button class="button primary" id="save-managed-label" type="submit">追加</button>
           <button class="button" id="new-managed-label" type="button" hidden>新規追加に戻る</button>
@@ -104,7 +117,7 @@
       </header>
       <section class="data-section" aria-labelledby="backup-heading">
         <h3 id="backup-heading">JSON の保存・読み込み</h3>
-        <p class="field-help">タスク・ラベル・ノート・再開メモ・ピン・下書きをまとめて保存します。読み込み時は現在の内容を置き換えます。</p>
+        <p class="field-help">タスク・ラベル・ノート・ピン・下書きをまとめて保存します。読み込み時は現在の内容を置き換えます。</p>
         <div class="data-actions">
           <button class="button" id="export-json" type="button">JSON エクスポート</button>
           <label class="button import-label">JSON インポート<input id="import-json" type="file" accept=".json,application/json"></label>
@@ -134,26 +147,33 @@
           <button class="icon-button" id="close-editor" type="button" aria-label="閉じる" title="閉じる">×</button>
         </header>
         <label>タスク名<input id="task-title" maxlength="100" required autofocus></label>
-        <label>メモ <span class="optional">任意</span><textarea id="task-note" rows="4" maxlength="1200"></textarea></label>
         <fieldset class="task-link-editor">
           <legend>リンク</legend>
-          <p class="field-help">表示名が空の場合はページのタイトルを取得します。</p>
+          <p class="field-help" id="link-title-help">表示名が空の場合はページのタイトルを取得します。</p>
           <div id="task-links"></div>
           <button class="button" id="add-task-link" type="button">＋ リンクを追加</button>
         </fieldset>
-        <label>次にやること <span class="optional">再開するときの目印</span><textarea id="task-next" rows="2" maxlength="1200" placeholder="例）見積もりの3行目から確認する"></textarea></label>
-        <label>ラベル <span class="optional">任意</span><input id="task-labels" maxlength="300" aria-describedby="labels-help" placeholder="仕事 / 開発, 個人 / 読書"></label>
-        <p class="field-help" id="labels-help">「仕事 / 開発」で入れ子にできます。複数付けるときはカンマ（,）か読点（、）で区切ります。</p>
-        <p class="field-help">「前面」ラベルはピン留めと連動して自動設定されます。</p>
-        <div id="label-choices-group" hidden>
-          <p class="field-help" id="label-choices-heading">既存ラベルから選択</p>
+        <fieldset class="task-label-editor">
+          <legend>ラベル</legend>
+          <p class="label-editor-heading" id="task-selected-labels-heading">設定中のラベル</p>
+          <div id="task-selected-labels" class="label-choices" role="group" aria-labelledby="task-selected-labels-heading"></div>
+          <p class="field-help" id="task-selected-labels-empty">設定中のラベルはありません。</p>
+          <p class="label-editor-heading" id="label-choices-heading">既存ラベルから選択</p>
           <div id="label-choices" class="label-choices" role="group" aria-labelledby="label-choices-heading"></div>
-        </div>
+          <p class="field-help" id="label-choices-empty">追加できる既存ラベルはありません。</p>
+          <label for="task-labels">新しいラベル</label>
+          <div class="label-add-row">
+            <input id="task-labels" maxlength="300" aria-describedby="labels-help" placeholder="仕事 / 開発">
+            <button class="button" id="add-task-label" type="button">追加</button>
+          </div>
+          <p class="field-help" id="labels-help">「/」で階層を区切れます。複数のラベルはカンマか読点で区切ります。</p>
+        </fieldset>
         <label>状態<select id="task-status" aria-describedby="status-help"><option value="queued">未着手</option><option value="active">今作業中</option><option value="done">完了</option></select></label>
         <p class="field-help" id="status-help">今作業中は1件です。設定すると、それまでのタスクは未着手に戻ります。</p>
+        <p class="field-help" id="task-editor-status" role="status"></p>
         <footer class="editor-footer">
           <button class="button delete-button" id="delete-task" type="button">削除</button>
-          <button class="button primary" type="submit">保存する</button>
+          <button class="button primary" type="submit">追加</button>
         </footer>
       </form>
     </dialog>

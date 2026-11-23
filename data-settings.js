@@ -1,4 +1,5 @@
-import { decodeBackup, encodeBackup, fingerprint, JsonSync } from "./data.js";
+((fusen) => {
+const { decodeBackup, encodeBackup, fingerprint, JsonSync } = fusen;
 
 // FileSystemHandle は IndexedDB の構造化複製で保持する。
 async function syncSetting(value) {
@@ -20,7 +21,7 @@ async function syncSetting(value) {
   } finally { db.close(); }
 }
 
-export function setupDataSettings({ snapshot, apply }) {
+function setupDataSettings({ snapshot, apply }) {
   const get = (id) => document.getElementById(id);
   const dialog = get("data-settings");
   let timer;
@@ -207,3 +208,6 @@ export function setupDataSettings({ snapshot, apply }) {
     },
   };
 }
+
+fusen.setupDataSettings = setupDataSettings;
+})(globalThis.Fusen);

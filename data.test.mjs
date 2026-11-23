@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeBackup, encodeBackup, fingerprint, JsonSync } from "./data.js";
-import { existingLabels, updateLabel } from "./labels.js";
+import data from "./data.js";
+import labels from "./labels.js";
+
+const { decodeBackup, encodeBackup, fingerprint, JsonSync } = data;
+const { existingLabels, updateLabel } = labels;
 
 function sample(title = "作業") {
   return {
@@ -47,6 +50,20 @@ test("JSON round-trip preserves notes, hierarchy, pins and drafts", () => {
   assert.deepEqual(legacy.drafts, {});
 });
 
+test("work timers round-trip and require valid durations and a running task", () => {
+  const snapshot = sample();
+  const task = snapshot.state.tasks[0];
+  task.workDurationMs = 12500;
+  task.workStartedAt = 1780000000000;
+  assert.deepEqual(decodeBackup(encodeBackup(snapshot)), snapshot);
+  task.status = "queued";
+  assert.throws(() => decodeBackup(encodeBackup(snapshot)), /作業開始時刻/);
+  delete task.workStartedAt;
+  assert.deepEqual(decodeBackup(encodeBackup(snapshot)), snapshot);
+  task.workDurationMs = -1;
+  assert.throws(() => decodeBackup(encodeBackup(snapshot)), /作業時間/);
+});
+
 test("multiple task URLs survive a backup and one URL matches the legacy sync state", () => {
   const legacy = sample();
   const current = structuredClone(legacy);
@@ -88,6 +105,21 @@ test("label management rejects duplicates and moves into the same branch", () =>
   assert.throws(() => updateLabel(state, "仕事", "仕事/新規"));
   assert.throws(() => updateLabel(state, "", "前面"));
   assert.deepEqual(state, before);
+});
+
+test("label colors sync and follow renamed or deleted branches", () => {
+  const snapshot = sample();
+  const initial = fingerprint(snapshot);
+  snapshot.state.labelColors = { "仕事/開発": "#f2d9ae", "仕事": "orange", "別件": "purple" };
+  assert.notEqual(fingerprint(snapshot), initial);
+  const restored = decodeBackup(encodeBackup(snapshot));
+  assert.deepEqual(restored, snapshot);
+  updateLabel(restored.state, "仕事", "案件");
+  assert.deepEqual(restored.state.labelColors, { "案件/開発": "#f2d9ae", "案件": "orange", "別件": "purple" });
+  updateLabel(restored.state, "案件", "");
+  assert.deepEqual(restored.state.labelColors, { "別件": "purple" });
+  restored.state.labelColors["別件"] = "unknown";
+  assert.throws(() => decodeBackup(encodeBackup(restored)), /ラベルの色/);
 });
 
 test("invalid imports reject before use", () => {

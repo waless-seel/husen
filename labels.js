@@ -1,17 +1,18 @@
-export function normalizeLabel(label) {
+((exports) => {
+function normalizeLabel(label) {
   return label.split(/[/／]/).map((part) => part.trim()).filter(Boolean).join("/");
 }
 
-export function labelName(label) {
+function labelName(label) {
   return label.split("/").join(" / ");
 }
 
-export function inBranch(label, path) {
+function inBranch(label, path) {
   return label === path || label.startsWith(path + "/");
 }
 
-export function existingLabels(state) {
-  const paths = [...(state.labels ?? []), ...state.tasks.flatMap((task) => task.labels ?? [])];
+function existingLabels(state) {
+  const paths = [...(state.labels ?? []), ...Object.keys(state.labelColors ?? {}), ...state.tasks.flatMap((task) => task.labels ?? [])];
   const labels = new Set();
   for (const path of paths) {
     const parts = path.split("/");
@@ -22,7 +23,7 @@ export function existingLabels(state) {
   return [...labels].sort((a, b) => a.localeCompare(b, "ja"));
 }
 
-export function updateLabel(state, from, to) {
+function updateLabel(state, from, to) {
   if (to && (to === "前面" || /[,、]/.test(to))) {
     throw new Error("「前面」単独とカンマ・読点はラベル名に使えません。");
   }
@@ -48,4 +49,12 @@ export function updateLabel(state, from, to) {
   });
   state.labels = rewrite(state.labels ?? []);
   for (const task of state.tasks) task.labels = rewrite(task.labels ?? []);
+  if (state.labelColors) {
+    state.labelColors = Object.fromEntries(Object.entries(state.labelColors)
+      .flatMap(([label, color]) => rewrite([label]).map((path) => [path, color])));
+    if (!Object.keys(state.labelColors).length) delete state.labelColors;
+  }
 }
+
+Object.assign(exports, { normalizeLabel, labelName, inBranch, existingLabels, updateLabel });
+})(typeof module === "object" ? module.exports : (globalThis.Fusen ??= {}));

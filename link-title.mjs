@@ -2,7 +2,9 @@ import { lookup } from "node:dns/promises";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 import { BlockList, isIPv4 } from "node:net";
-import { taskLink } from "./data.js";
+import data from "./data.js";
+
+const { taskLink } = data;
 
 const privateAddresses = new BlockList();
 for (const [address, prefix] of [

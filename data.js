@@ -1,8 +1,30 @@
+((exports) => {
+const labelPalette = {
+  red: { name: "赤", color: "#a53845" },
+  orange: { name: "オレンジ", color: "#995018" },
+  yellow: { name: "黄", color: "#7d610b" },
+  green: { name: "緑", color: "#3c6b39" },
+  teal: { name: "青緑", color: "#216a66" },
+  blue: { name: "青", color: "#385c9b" },
+  purple: { name: "紫", color: "#714c94" },
+  gray: { name: "グレー", color: "#58616a" },
+};
+
+function resolveLabelColor(value) {
+  if (typeof value !== "string") return null;
+  if (Object.hasOwn(labelPalette, value)) return labelPalette[value].color;
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+}
+
+function isWorkTime(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-export function taskLink(value) {
+function taskLink(value) {
   if (typeof value !== "string" || !/^https?:\/\//i.test(value.trim())) return null;
   try {
     return new URL(value.trim());
@@ -11,13 +33,13 @@ export function taskLink(value) {
   }
 }
 
-export function taskLinks(task) {
+function taskLinks(task) {
   if (Array.isArray(task?.links)) return task.links;
   const urls = Array.isArray(task?.urls) ? task.urls : task?.url ? [task.url] : [];
   return urls.map((url) => ({ url, name: "" }));
 }
 
-export function decodeBackup(text) {
+function decodeBackup(text) {
   const source = JSON.parse(text);
   requireValue(source && typeof source === "object", "JSON の形式が異なります。");
   if (source.format !== undefined) {
@@ -39,6 +61,8 @@ export function decodeBackup(text) {
       && task.links.every((link) => link && taskLink(link.url) && typeof link.name === "string")), "タスクのリンク一覧が不正です。");
     requireValue(task.labels === undefined || (Array.isArray(task.labels) && task.labels.every((label) => typeof label === "string")), "ラベルが不正です。");
     requireValue(task.logs === undefined || Array.isArray(task.logs), "ノートが不正です。");
+    requireValue(task.workDurationMs === undefined || isWorkTime(task.workDurationMs), "作業時間が不正です。");
+    requireValue(task.workStartedAt === undefined || (task.status === "active" && isWorkTime(task.workStartedAt)), "作業開始時刻が不正です。");
     const logIds = new Set();
     const logs = (task.logs ?? []).map((log) => {
       requireValue(log && typeof log.id === "string" && log.id && !logIds.has(log.id), "記録 ID が不正または重複しています。");
@@ -54,7 +78,10 @@ export function decodeBackup(text) {
     if (entries.some((link) => link.name)) links = { links: entries };
     else if (urls.length > 1) links = { urls };
     else if (urls.length === 1) links = { url: urls[0] };
-    return { id: task.id, title: task.title, status: task.status, note: task.note ?? "", nextStep: task.nextStep ?? "", labels: task.labels ?? [], logs, ...links };
+    const work = {};
+    if (task.workDurationMs !== undefined) work.workDurationMs = task.workDurationMs;
+    if (task.workStartedAt !== undefined) work.workStartedAt = task.workStartedAt;
+    return { id: task.id, title: task.title, status: task.status, note: task.note ?? "", nextStep: task.nextStep ?? "", labels: task.labels ?? [], logs, ...links, ...work };
   });
   requireValue(state.pins.length <= 3 && new Set(state.pins).size === state.pins.length
     && state.pins.every((id) => ids.has(id)), "ピンの参照・件数が不正です。");
@@ -64,19 +91,25 @@ export function decodeBackup(text) {
   requireValue(drafts && typeof drafts === "object" && !Array.isArray(drafts)
     && Object.values(drafts).every((value) => typeof value === "string"), "下書きが不正です。");
   const labels = state.labels?.length ? { labels: [...state.labels] } : {};
+  if (state.labelColors !== undefined) {
+    requireValue(state.labelColors && typeof state.labelColors === "object" && !Array.isArray(state.labelColors)
+      && Object.entries(state.labelColors).every(([label, color]) => label && resolveLabelColor(color)), "ラベルの色が不正です。");
+    const paths = Object.keys(state.labelColors).sort();
+    if (paths.length) labels.labelColors = Object.fromEntries(paths.map((path) => [path, state.labelColors[path]]));
+  }
   return { state: { tasks, pins: [...state.pins], ...labels }, drafts: { ...drafts } };
 }
 
-export function encodeBackup(snapshot) {
+function encodeBackup(snapshot) {
   return JSON.stringify({ format: "fusen", version: 1, exportedAt: new Date().toISOString(), ...snapshot }, null, 2) + "\n";
 }
 
-export function fingerprint(snapshot) {
+function fingerprint(snapshot) {
   // 書式やエクスポート日時は、内容の競合判定から除外する。
   return JSON.stringify(decodeBackup(encodeBackup(snapshot)));
 }
 
-export class JsonSync {
+class JsonSync {
   constructor({ snapshot, apply, changed }) {
     this.snapshot = snapshot;
     this.apply = apply;
@@ -148,3 +181,6 @@ export class JsonSync {
     return this.queue;
   }
 }
+
+Object.assign(exports, { labelPalette, resolveLabelColor, isWorkTime, taskLink, taskLinks, decodeBackup, encodeBackup, fingerprint, JsonSync });
+})(typeof module === "object" ? module.exports : (globalThis.Fusen ??= {}));
